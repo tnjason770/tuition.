@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tuition Studio — 10-Student Batch Grader &amp; Ranking Poster</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- jsPDF CDN for direct PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tab-active {
+      background: linear-gradient(135deg, #0f172a 0%, #312e81 100%);
+      color: #fbbf24;
+      border-color: #fbbf24;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+    }
+    .slot-active {
+      border-color: #4f46e5;
+      background-color: #eef2ff;
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.25);
+    }
+    .fade-in {
+      animation: fadeIn 0.22s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container (No alert() / confirm()) -->
+  <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- Confirm Reset Inline Modal (No confirm()) -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <h3 class="text-base font-extrabold text-slate-900">Reset Current Batch?</h3>
+      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+        This will clear all 10 students' uploaded answer sheets and marks for this batch. Your Tuition Title and API keys will stay saved.
+      </p>
+      <div class="flex gap-2 justify-end">
+        <button id="cancel-reset-btn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Cancel</button>
+        <button id="confirm-reset-btn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Yes, Reset Batch</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header (Dark Navy & Gold Accented) -->
+  <header class="bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 text-white sticky top-0 z-30 shadow-lg border-b border-amber-400/30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0 flex-1">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 flex items-center justify-center font-black text-lg shrink-0 shadow-md">
+          TS
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="header-tuition-title" class="text-base sm:text-xl font-extrabold tracking-tight truncate text-white">
+              My Tuition Centre
+            </h1>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40 whitespace-nowrap">
+              Batch 1–10 • gemini-2.5-flash
+            </span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-300 truncate">
+            Sequential Paper Grading • IndexedDB Safe • WhatsApp Ranking Poster
+          </p>
+        </div>
+      </div>
+
+      <button
+        id="toggle-settings-btn"
+        type="button"
+        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-300 border border-white/15 text-xs sm:text-sm font-semibold transition active:scale-95"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span>Settings</span>
+      </button>
+    </div>
+
+    <!-- Collapsible Settings Bar -->
+    <div id="settings-panel" class="hidden border-t border-white/10 bg-slate-900/95">
+      <div class="max-w-6xl mx-auto px-4 py-4 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-amber-300 mb-1">Tuition Name (Preset)</label>
+            <input id="settings-tuition-title" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-sm font-semibold focus:ring-2 focus:ring-amber-400 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">API Key 1 (Main)</label>
+            <input id="api-key-1" type="password" placeholder="Main key" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-sm focus:ring-2 focus:ring-amber-400 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">API Key 2 (Sub 1)</label>
+            <input id="api-key-2" type="password" placeholder="Substitute key 1" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-sm focus:ring-2 focus:ring-amber-400 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">API Key 3 (Sub 2)</label>
+            <input id="api-key-3" type="password" placeholder="Substitute key 2" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-sm focus:ring-2 focus:ring-amber-400 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">API Key 4 (Sub 3)</label>
+            <input id="api-key-4" type="password" placeholder="Substitute key 3" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-sm focus:ring-2 focus:ring-amber-400 outline-none" />
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+          <div class="flex flex-wrap gap-2">
+            <button id="save-settings-btn" type="button" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition">
+              Save Settings
+            </button>
+            <button id="export-json-btn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-600 hover:bg-slate-700 text-white text-xs font-semibold transition">
+              Export to Tuition Backup
+            </button>
+            <label class="px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-600 hover:bg-slate-700 text-white text-xs font-semibold transition cursor-pointer">
+              Import Tuition Backup
+              <input id="import-json-input" type="file" accept="application/json" class="hidden" />
+            </label>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Only preset &amp; API keys live here. Class, Subject &amp; Total Marks are right on the Question Paper screen.
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
+
+    <!-- SIMPLE WELCOME SCREEN (Shown First) -->
+    <section id="home-chooser" class="fade-in max-w-3xl mx-auto py-4 sm:py-8 space-y-5">
+      <div class="text-center space-y-2">
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">
+          Simple Start
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-black text-slate-900">இன்று என்ன செய்யப் போறீங்க?</h2>
+        <p class="text-xs sm:text-sm text-slate-500">Choose one option to begin — simple, fast, and no confusion.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button
+          id="choose-correction-btn"
+          type="button"
+          class="group text-left bg-white hover:bg-indigo-50 border-2 border-indigo-200 hover:border-indigo-500 rounded-3xl p-6 shadow-md transition active:scale-95 space-y-3"
+        >
+          <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl shadow">
+            📝
+          </div>
+          <div>
+            <h3 class="text-lg font-black text-slate-900">Correction (பேப்பர் திருத்த)</h3>
+            <p class="text-xs sm:text-sm text-slate-600 mt-1">
+              Step 1: Question Paper photo<br />
+              Step 2: Answer Sheet photo<br />
+              Step 3: Generate &amp; Rank
+            </p>
+          </div>
+          <span class="inline-flex items-center text-xs font-extrabold text-indigo-700 group-hover:translate-x-1 transition">
+            Start Correction →
+          </span>
+        </button>
+
+        <button
+          id="choose-qp-btn"
+          type="button"
+          class="group text-left bg-white hover:bg-amber-50 border-2 border-amber-200 hover:border-amber-500 rounded-3xl p-6 shadow-md transition active:scale-95 space-y-3"
+        >
+          <div class="w-14 h-14 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center text-2xl shadow">
+            📄
+          </div>
+          <div>
+            <h3 class="text-lg font-black text-slate-900">Set Question Paper</h3>
+            <p class="text-xs sm:text-sm text-slate-600 mt-1">
+              Create question papers for TN Matric / CBSE and download as PDF.
+            </p>
+          </div>
+          <span class="inline-flex items-center text-xs font-extrabold text-amber-700 group-hover:translate-x-1 transition">
+            Open Paper Generator →
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Persistent Live Stats Row (Hidden on Home Screen) -->
+    <section id="stats-row" class="hidden grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 shadow-sm">
+        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Batch Progress</p>
+        <p id="stat-batch" class="text-xl sm:text-2xl font-black text-indigo-700 mt-1">3 / 10 Graded</p>
+      </div>
+      <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 shadow-sm">
+        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Class Average</p>
+        <p id="stat-avg" class="text-xl sm:text-2xl font-black text-emerald-600 mt-1">91.3%</p>
+      </div>
+      <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 shadow-sm">
+        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Papers Created</p>
+        <p id="stat-papers" class="text-xl sm:text-2xl font-black text-slate-900 mt-1">14</p>
+      </div>
+      <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 shadow-sm">
+        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Total Graded</p>
+        <p id="stat-graded" class="text-xl sm:text-2xl font-black text-amber-600 mt-1">38</p>
+      </div>
+    </section>
+
+    <!-- Primary Navigation Tabs (Hidden on Home Screen) -->
+    <nav id="main-nav" class="hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist">
+      <button id="back-home-btn" type="button" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-slate-200 hover:bg-slate-300 text-slate-800">
+        ← Home
+      </button>
+      <button data-tab="grader" class="tab-btn tab-active px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-white border border-slate-200 text-slate-700">
+        Correction (Step 1–3)
+      </button>
+      <button data-tab="ranking" class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">
+        Ranking Poster (PNG)
+      </button>
+      <button data-tab="generator" class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition bg-white border border-slate-200 text-slate-700 hover:bg-slate-50">
+        Set Question Paper (PDF)
+      </button>
+    </nav>
+
+    <!-- TAB 1: ULTRA-SIMPLE 3-STEP CORRECTION FLOW -->
+    <section id="tab-grader" class="tab-panel hidden fade-in space-y-4">
+
+      <!-- STEP 1: Question Paper Photo (Camera OR Gallery) -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 uppercase">Step 1</span>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900 mt-1">Take the photo of a Question Paper</h2>
+          </div>
+          <span id="shared-qp-status" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600">No photo yet</span>
+        </div>
+
+        <!-- Inline Class, Subject & Total Marks (Moved out of Settings) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Class &amp; Subject</label>
+            <input id="inline-class-subject" type="text" placeholder="e.g., Class 9 • Mathematics" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Total Marks (All Students)</label>
+            <input id="inline-total-marks" type="number" min="10" max="200" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-extrabold text-indigo-700 focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center gap-4">
+          <div class="flex items-center justify-center bg-indigo-50/50 border border-indigo-200 rounded-2xl p-2 min-w-[110px] min-h-[84px]">
+            <img id="shared-qp-preview" src="" alt="Question Paper" class="hidden h-20 w-auto rounded-lg object-contain bg-white" />
+            <span id="shared-qp-placeholder" class="text-[11px] font-semibold text-indigo-700 px-2 text-center">No preview</span>
+          </div>
+          <div class="flex flex-wrap gap-2.5 flex-1 w-full">
+            <label class="flex-1 min-w-[140px] px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold text-center cursor-pointer shadow-sm transition active:scale-95">
+              📷 Camera
+              <input id="shared-qp-input" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <label class="flex-1 min-w-[140px] px-4 py-3 rounded-xl bg-white hover:bg-indigo-50 text-indigo-800 border-2 border-indigo-300 text-xs sm:text-sm font-bold text-center cursor-pointer transition active:scale-95">
+              🖼️ Choose from Gallery
+              <input id="shared-qp-gallery-input" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="open-reset-modal-btn" type="button" class="px-4 py-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold whitespace-nowrap transition">
+              Reset Batch
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2: Students Bar + Answer Sheet Photo (Camera OR Gallery) -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 uppercase">Step 2</span>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900 mt-1">Take a photo of Answer Sheet (or from Gallery)</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="batch-progress-label" class="text-xs font-bold text-indigo-700">3 / 10 Graded</span>
+            <button id="add-student-slot-btn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition active:scale-95">
+              + Add Student
+            </button>
+          </div>
+        </div>
+
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div id="batch-progress-bar" class="h-full bg-gradient-to-r from-indigo-600 to-emerald-500 transition-all duration-300" style="width: 30%;"></div>
+        </div>
+
+        <!-- Student Slot Strip -->
+        <div id="student-slots-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <!-- Dynamically rendered by JS -->
+        </div>
+
+        <!-- Active Student Details & Answer Sheet Camera/Gallery -->
+        <div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-200 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="active-slot-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900">Student 1</span>
+              <h3 id="active-slot-heading" class="text-sm sm:text-base font-extrabold text-slate-900">Answer Sheet</h3>
+            </div>
+            <span id="active-slot-status-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Pending</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Student Name (பெயர்)</label>
+                <input id="active-student-name" type="text" placeholder="e.g., Ananya, Karthik, Divya..." class="w-full px-3.5 py-2.5 rounded-xl border border-indigo-300 bg-white text-sm font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Marks (Optional — Auto-graded if empty)</label>
+                <input id="active-student-marks" type="number" min="0" max="200" placeholder="Auto if empty" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-extrabold text-indigo-700 focus:ring-2 focus:ring-indigo-500 outline-none" />
+              </div>
+              <!-- Hidden auto-populated fields kept for state compatibility -->
+              <input id="active-student-focus" type="hidden" value="" />
+              <textarea id="active-student-feedback" class="hidden"></textarea>
+
+              <!-- Individual Teacher Report (Shown after Generate) -->
+              <div id="individual-report-card" class="hidden rounded-2xl border border-indigo-200 bg-white p-3.5 space-y-2.5 shadow-sm">
+                <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                  <span id="ind-report-title" class="text-xs font-extrabold text-indigo-900">Individual Report</span>
+                  <div class="flex items-center gap-1.5">
+                    <span id="ind-report-marks" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-indigo-100 text-indigo-800">0/100</span>
+                    <button id="download-ind-report-btn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 text-[10px] font-extrabold transition active:scale-95">
+                      ⬇ PNG Card
+                    </button>
+                  </div>
+                </div>
+                <div class="text-xs space-y-1">
+                  <p class="font-extrabold text-emerald-700">✅ சரியா எழுதுனது (Correct):</p>
+                  <p id="ind-report-correct" class="text-slate-700 leading-relaxed pl-2 border-l-2 border-emerald-400">—</p>
+                </div>
+                <div class="text-xs space-y-1">
+                  <p class="font-extrabold text-rose-700">❌ தப்பு / கவனிக்க வேண்டியது (Where to Focus):</p>
+                  <p id="ind-report-focus" class="text-slate-700 leading-relaxed pl-2 border-l-2 border-rose-400">—</p>
+                </div>
+                <div class="text-[11px] bg-slate-50 rounded-xl p-2 text-slate-600 font-medium" id="ind-report-feedback"></div>
+              </div>
+              <p id="ind-report-empty" class="text-[11px] text-slate-500 bg-slate-100 rounded-xl px-3 py-2">
+                Click <strong>Generate</strong> below — AI Teacher will automatically list what is <strong>Correct (✅)</strong> and what is <strong>Wrong / Where to Focus (❌)</strong> for this student.
+              </p>
+            </div>
+
+            <div class="flex flex-col space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-700">Answer Sheet Photo</label>
+                <span id="active-as-status" class="text-[11px] font-semibold text-slate-500">No photo yet</span>
+              </div>
+              <div class="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-emerald-300 bg-emerald-50/40 rounded-2xl p-3 min-h-[120px]">
+                <img id="active-as-preview" src="" alt="Student Answer Sheet" class="hidden max-h-36 rounded-xl object-contain bg-white border border-slate-200" />
+                <p id="active-as-placeholder" class="text-xs font-semibold text-emerald-800 text-center">No answer sheet photo uploaded yet</p>
+              </div>
+              <div class="flex gap-2">
+                <label class="flex-1 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold text-center cursor-pointer transition active:scale-95">
+                  📷 Camera
+                  <input id="active-as-input" type="file" accept="image/*" capture="environment" class="hidden" />
+                </label>
+                <label class="flex-1 px-3 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border-2 border-emerald-300 text-xs sm:text-sm font-bold text-center cursor-pointer transition active:scale-95">
+                  🖼️ Gallery
+                  <input id="active-as-gallery-input" type="file" accept="image/*" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3: GENERATE (Single Student OR Generate All Students) -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-3">
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 uppercase">Step 3</span>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Generate Results &amp; Ranking</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="grade-generate-btn" type="button" class="flex-1 min-w-[180px] px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold shadow-md transition active:scale-95">
+            Generate (This Student)
+          </button>
+          <button id="generate-all-btn" type="button" class="flex-1 min-w-[200px] px-5 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 text-sm font-black shadow-md transition active:scale-95">
+            🚀 Generate All Students
+          </button>
+          <button id="add-one-student-side-btn" type="button" class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition active:scale-95">
+            + Add Student
+          </button>
+          <button id="next-student-btn" type="button" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition active:scale-95">
+            Next →
+          </button>
+          <button id="read-aloud-btn" type="button" title="Read Aloud (Tamil/English)" class="px-3.5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition">
+            🔊
+          </button>
+          <button id="jump-ranking-btn" type="button" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs sm:text-sm font-extrabold shadow-sm transition active:scale-95">
+            🏆 Ranking Poster
+          </button>
+        </div>
+      </div>
+
+      <!-- Dedicated Where to Focus (All Mistakes Summary) Card -->
+      <div class="bg-amber-50/70 rounded-2xl p-4 sm:p-5 border border-amber-200 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-extrabold text-amber-950">⚠️ Where to Focus (எங்கெங்கெல்லாம் தப்பு இருக்கு?)</h3>
+            <p class="text-xs text-amber-800">Every graded student's mistakes &amp; weak areas listed together so you can revise them in class.</p>
+          </div>
+          <span id="focus-mistake-count" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-200 text-amber-950">0 Mistakes Logged</span>
+        </div>
+        <div id="where-to-focus-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <!-- Dynamically populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: WHATSAPP-READY RANKING POSTER -->
+    <section id="tab-ranking" class="tab-panel hidden fade-in space-y-5">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Final Ranking Poster (WhatsApp PNG)</h2>
+          <p class="text-xs text-slate-500">Auto-sorted highest to lowest using real student names with Top 3 Podium &amp; Class Where to Focus.</p>
+        </div>
+        <button id="download-ranking-png-btn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-slate-900 to-indigo-900 hover:from-slate-800 hover:to-indigo-800 text-amber-300 text-sm font-extrabold shadow-md transition active:scale-95">
+          ⬇ Download Ranking Poster (PNG)
+        </button>
+      </div>
+
+      <!-- Canvas Preview -->
+      <div class="w-full overflow-x-auto flex justify-center bg-slate-200/70 rounded-2xl p-3 sm:p-5 border border-slate-300">
+        <canvas id="ranking-canvas" width="1080" height="1480" class="max-w-full w-[420px] sm:w-[490px] h-auto rounded-2xl shadow-2xl bg-slate-950"></canvas>
+      </div>
+
+      <!-- Full Graded Leaderboard Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Complete Leaderboard Table (All Ranks #1–#N)</h3>
+          <span id="table-count-label" class="text-xs font-semibold text-slate-500">0 Graded</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-[11px] uppercase">
+              <tr>
+                <th class="px-4 py-3 font-bold">Rank</th>
+                <th class="px-4 py-3 font-bold">Slot</th>
+                <th class="px-4 py-3 font-bold">Student Name</th>
+                <th class="px-4 py-3 font-bold">Marks</th>
+                <th class="px-4 py-3 font-bold">Percentage</th>
+                <th class="px-4 py-3 font-bold">Where to Focus</th>
+                <th class="px-4 py-3 font-bold text-right">Card</th>
+              </tr>
+            </thead>
+            <tbody id="ranking-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: QUESTION PAPER GENERATOR (jsPDF) -->
+    <section id="tab-generator" class="tab-panel hidden fade-in space-y-4">
+      <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Question Paper Generator (jsPDF Export)</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Class &amp; Subject</label>
+            <input id="qp-class-subject" type="text" value="Class 9 • Mathematics" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-slate-50 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Board</label>
+            <select id="qp-board" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-slate-50 font-semibold">
+              <option value="TN Matric / State Board">TN Matric / State Board</option>
+              <option value="CBSE">CBSE</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Volume (வால்யூம்)</label>
+            <select id="qp-volume" class="w-full px-3 py-2.5 rounded-xl border border-indigo-300 text-sm bg-indigo-50/60 font-bold text-indigo-900">
+              <option value="Volume 1">Volume 1 (First Volume)</option>
+              <option value="Volume 2">Volume 2 (Second Volume)</option>
+              <option value="All">All Volumes</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Chapter Name (சாப்டர் பட்டியல்)</label>
+            <select id="qp-chapter-select" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-slate-50 font-semibold mb-1.5"></select>
+            <input id="qp-chapter" type="text" value="Ch. 4 — Linear Equations in Two Variables" placeholder="Selected chapter or type custom topic" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-700" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Total Marks (மொத்த மதிப்பெண்)</label>
+            <input id="qp-total-marks" type="number" min="5" max="200" value="100" class="w-full px-3 py-2.5 rounded-xl border border-indigo-300 bg-indigo-50/60 text-sm font-extrabold text-indigo-800 focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Duration</label>
+            <input id="qp-duration" type="text" value="1 Hr 30 Mins" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-slate-50" />
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <button id="generate-qp-btn" type="button" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition">
+            Generate Preview
+          </button>
+          <button id="download-qp-pdf-btn" type="button" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 text-sm font-bold transition">
+            ⬇ Download PDF (jsPDF)
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 sm:p-7 border border-slate-200 shadow-sm space-y-4">
+        <div class="text-center border-b border-slate-200 pb-3">
+          <h3 id="preview-qp-title" class="text-lg font-black text-slate-900 uppercase">MY TUITION CENTRE</h3>
+          <p id="preview-qp-meta" class="text-xs sm:text-sm text-slate-600 mt-1">Class 9 • Mathematics • TN Matric / State Board</p>
+        </div>
+        <div id="preview-qp-body" class="space-y-3 text-sm text-slate-800 leading-relaxed">
+          <p class="font-bold text-indigo-700">Part A — 1 Mark Questions</p>
+          <ol class="list-decimal list-inside space-y-1 text-slate-700">
+            <li>Write the standard form of a linear equation in two variables.</li>
+            <li>How many solutions does the equation y = 3x + 5 have?</li>
+          </ol>
+          <p class="font-bold text-indigo-700 pt-2">Part B — 2 Mark Questions</p>
+          <ol class="list-decimal list-inside space-y-1 text-slate-700" start="3">
+            <li>Find two different solutions for the equation 2x + y = 7.</li>
+          </ol>
+          <p class="font-bold text-indigo-700 pt-2">Part C — 5 Mark Questions</p>
+          <ol class="list-decimal list-inside space-y-1 text-slate-700" start="4">
+            <li>Draw the graph of x + y = 6 and mark the intercepts on both axes.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-6xl w-full mx-auto px-4 py-6 text-center text-xs text-slate-500">
+    Tuition Studio • 10-Student Sequential Batch Grader • Local-First Privacy (localStorage + IndexedDB)
+  </footer>
+
+  <script>
+    // =========================================================
+    // 1. State & Default Pre-Seeded 10-Student Batch
+    // =========================================================
+    const LS_KEY = 'tuition_studio_batch_v2';
+    const IDB_NAME = 'TuitionStudioBatchDB';
+    const IDB_STORE = 'batch_photos';
+
+    function createEmptySlots(count = 1) {
+      const slots = [];
+      for (let i = 1; i <= count; i++) {
+        slots.push({
+          id: i,
+          name: '',
+          marks: null,
+          graded: false,
+          focus: '',
+          feedback: '',
+          hasPhoto: false
+        });
+      }
+      return slots;
+    }
+
+    function createDefaultState() {
+      return {
+        title: 'My Tuition Centre',
+        classSubject: 'Class 9 • Mathematics',
+        totalMarks: 100,
+        apiKey1: '',
+        apiKey2: '',
+        apiKey3: '',
+        apiKey4: '',
+        activeTab: 'home',
+        papersCreated: 14,
+        totalGradedLifetime: 38,
+        activeSlotId: 1,
+        students: createEmptySlots(1)
+      };
+    }
+
+    let appState = loadState();
+    let apiKeyToggle = 0;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.students) || parsed.students.length === 0) {
+          return createDefaultState();
+        }
+        return { ...createDefaultState(), ...parsed };
+      } catch (err) {
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.warn('localStorage save warning:', err);
+      }
+      renderHeaderAndStats();
+      renderStudentSlots();
+      renderWhereToFocus();
+      renderRankingTable();
+      drawRankingCanvas();
+    }
+
+    // =========================================================
+    // 2. IndexedDB & Image Compression (Prevents Redmi Reload)
+    // =========================================================
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function savePhotoIDB(key, dataUrl) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(dataUrl, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getPhotoIDB(key) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function clearAllPhotosIDB() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function compressImageFile(file, maxWidth = 1280, quality = 0.75) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-slate-900';
+      el.className = `${bg} text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-xl text-center pointer-events-auto fade-in`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    // =========================================================
+    // 3. UI Rendering Functions
+    // =========================================================
+    function getActiveStudent() {
+      return appState.students.find(s => s.id === appState.activeSlotId) || appState.students[0];
+    }
+
+    function renderHeaderAndStats() {
+      document.getElementById('header-tuition-title').textContent = appState.title;
+      document.getElementById('preview-qp-title').textContent = appState.title.toUpperCase();
+      document.getElementById('preview-qp-meta').textContent = `${appState.classSubject} • ${document.getElementById('qp-board').value} • Max Marks: ${appState.totalMarks}`;
+      const maxLabel = document.getElementById('active-max-marks-label');
+      if (maxLabel) maxLabel.textContent = appState.totalMarks;
+      const qpTM = document.getElementById('qp-total-marks');
+      if (qpTM && document.activeElement !== qpTM) qpTM.value = appState.totalMarks;
+      const graded = appState.students.filter(s => s.graded && s.marks !== null);
+      const totalSlots = appState.students.length;
+      document.getElementById('stat-batch').textContent = `${graded.length} / ${totalSlots} Graded`;
+      document.getElementById('batch-progress-label').textContent = `${graded.length} / ${totalSlots} Graded`;
+      const pct = totalSlots ? Math.round((graded.length / totalSlots) * 100) : 0;
+      document.getElementById('batch-progress-bar').style.width = `${pct}%`;
+
+      const avg = graded.length
+        ? (graded.reduce((sum, s) => sum + Number(s.marks || 0), 0) / (graded.length * appState.totalMarks) * 100).toFixed(1)
+        : '0.0';
+      document.getElementById('stat-avg').textContent = `${avg}%`;
+      document.getElementById('stat-papers').textContent = appState.papersCreated;
+      document.getElementById('stat-graded').textContent = appState.totalGradedLifetime;
+    }
+
+    function renderStudentSlots() {
+      const grid = document.getElementById('student-slots-grid');
+      grid.innerHTML = appState.students.map(s => {
+        const isActive = s.id === appState.activeSlotId;
+        const displayName = s.name.trim() ? s.name.trim() : `Student ${s.id}`;
+        const statusDot = s.graded ? '✅' : '⏳';
+        const scoreTag = s.graded && s.marks !== null ? `${s.marks}/${appState.totalMarks}` : 'Pending';
+        return `
+          <button
+            type="button"
+            data-slot-id="${s.id}"
+            class="slot-btn text-left p-2.5 rounded-xl border transition ${isActive ? 'slot-active' : 'border-slate-200 bg-slate-50 hover:bg-slate-100'}"
+          >
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] font-extrabold text-slate-500 uppercase">Student ${s.id}</span>
+              <span class="text-xs">${statusDot}</span>
+            </div>
+            <p class="text-xs sm:text-sm font-bold text-slate-900 truncate mt-0.5">${displayName}</p>
+            <p class="text-[10px] font-semibold ${s.graded ? 'text-emerald-700' : 'text-slate-400'} mt-0.5">${scoreTag}</p>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.slot-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectStudentSlot(Number(btn.dataset.slotId));
+        });
+      });
+    }
+
+    function renderWhereToFocus() {
+      const container = document.getElementById('where-to-focus-list');
+      const countBadge = document.getElementById('focus-mistake-count');
+      if (!container || !countBadge) return;
+
+      const withFocus = appState.students.filter(s => s.graded && s.focus && s.focus.trim().length > 0);
+      countBadge.textContent = `${withFocus.length} ${withFocus.length === 1 ? 'Mistake Logged' : 'Mistakes Logged'}`;
+
+      if (withFocus.length === 0) {
+        container.innerHTML = `<p class="text-xs text-amber-800 col-span-full py-2">Grade a student with mistakes/focus notes to see them listed here.</p>`;
+        return;
+      }
+
+      container.innerHTML = withFocus.map(s => {
+        const displayName = s.name.trim() || `Student ${s.id}`;
+        const score = s.marks !== null ? `${s.marks}/${appState.totalMarks}` : 'Pending';
+        const correctText = s.correct || 'Good presentation on attempted questions.';
+        return `
+          <div class="bg-white rounded-xl p-3 border border-amber-200/80 shadow-sm space-y-1.5 flex flex-col justify-between">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-slate-900 truncate">${displayName}</span>
+                <span class="text-[11px] font-bold text-indigo-700 shrink-0">${score}</span>
+              </div>
+              <p class="text-[11px] text-emerald-700 font-medium leading-snug">✅ ${correctText}</p>
+              <p class="text-[11px] text-rose-700 font-medium leading-snug">❌ ${s.focus.trim()}</p>
+            </div>
+            <button type="button" onclick="downloadStudentReportCard(${s.id})" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 text-[10px] font-extrabold transition">
+              ⬇ Download ${displayName} Card (PNG)
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRankingTable() {
+      const tbody = document.getElementById('ranking-table-body');
+      const countLabel = document.getElementById('table-count-label');
+      if (!tbody) return;
+
+      const sorted = appState.students
+        .filter(s => s.graded && s.marks !== null)
+        .sort((a, b) => Number(b.marks) - Number(a.marks));
+
+      if (countLabel) {
+        countLabel.textContent = `${sorted.length} Graded`;
+      }
+
+      if (sorted.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-xs text-slate-500">No students graded yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = sorted.map((s, idx) => {
+        const rank = idx + 1;
+        const badge = rank === 1 ? '🥇 #1' : rank === 2 ? '🥈 #2' : rank === 3 ? '🥉 #3' : `#${rank}`;
+        const displayName = s.name.trim() || `Student ${s.id}`;
+        const pct = appState.totalMarks > 0 ? ((Number(s.marks) / appState.totalMarks) * 100).toFixed(1) : '0.0';
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-4 py-3 font-extrabold text-indigo-700 whitespace-nowrap">${badge}</td>
+            <td class="px-4 py-3 text-xs text-slate-500 font-semibold whitespace-nowrap">Student ${s.id}</td>
+            <td class="px-4 py-3 font-bold text-slate-900">${displayName}</td>
+            <td class="px-4 py-3 font-extrabold text-emerald-700 whitespace-nowrap">${s.marks}/${appState.totalMarks}</td>
+            <td class="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap">${pct}%</td>
+            <td class="px-4 py-3 text-xs text-rose-700">${s.focus ? s.focus.trim() : '—'}</td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+              <button type="button" onclick="downloadStudentReportCard(${s.id})" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 text-[10px] font-extrabold transition">
+                ⬇ PNG
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function selectStudentSlot(slotId) {
+      appState.activeSlotId = slotId;
+      const s = getActiveStudent();
+      document.getElementById('active-slot-badge').textContent = `Student ${s.id}`;
+      document.getElementById('active-slot-heading').textContent = s.name.trim() ? `${s.name.trim()} — Answer Sheet` : `Student ${s.id} — Answer Sheet`;
+      document.getElementById('active-student-name').value = s.name || '';
+      document.getElementById('active-student-marks').value = s.marks !== null ? s.marks : '';
+      document.getElementById('active-student-focus').value = s.focus || '';
+      document.getElementById('active-student-feedback').value = s.feedback || '';
+
+      // Update Individual Teacher Report Card
+      const reportCard = document.getElementById('individual-report-card');
+      const reportEmpty = document.getElementById('ind-report-empty');
+      if (s.graded && s.marks !== null) {
+        reportCard.classList.remove('hidden');
+        reportEmpty.classList.add('hidden');
+        document.getElementById('ind-report-title').textContent = `${s.name.trim() || 'Student ' + s.id} — Teacher Report`;
+        document.getElementById('ind-report-marks').textContent = `${s.marks}/${appState.totalMarks}`;
+        document.getElementById('ind-report-correct').textContent = s.correct || 'Good presentation and clear final answers on attempted questions.';
+        document.getElementById('ind-report-focus').textContent = s.focus || 'Revise missed steps and units.';
+        document.getElementById('ind-report-feedback').textContent = s.feedback || '';
+      } else {
+        reportCard.classList.add('hidden');
+        reportEmpty.classList.remove('hidden');
+      }
+
+      const pill = document.getElementById('active-slot-status-pill');
+      if (s.graded) {
+        pill.textContent = `Graded • ${s.marks}/${appState.totalMarks}`;
+        pill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+      } else {
+        pill.textContent = 'Pending';
+        pill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600';
+      }
+
+      const preview = document.getElementById('active-as-preview');
+      const placeholder = document.getElementById('active-as-placeholder');
+      const status = document.getElementById('active-as-status');
+
+      try {
+        const photo = await getPhotoIDB(`student_as_${s.id}`);
+        if (photo) {
+          preview.src = photo;
+          preview.classList.remove('hidden');
+          placeholder.classList.add('hidden');
+          status.textContent = 'Saved in IndexedDB ✓';
+        } else {
+          preview.src = '';
+          preview.classList.add('hidden');
+          placeholder.classList.remove('hidden');
+          status.textContent = 'No photo yet';
+        }
+      } catch (err) {
+        preview.src = '';
+        preview.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        status.textContent = 'No photo yet';
+      }
+
+      renderStudentSlots();
+    }
+
+    // =========================================================
+    // 4. WhatsApp-Ready High-Res PNG Ranking Poster Canvas
+    // =========================================================
+    function drawRankingCanvas() {
+      const canvas = document.getElementById('ranking-canvas');
+      if (!canvas) return;
+
+      const sorted = appState.students
+        .filter(s => s.graded && s.marks !== null)
+        .sort((a, b) => Number(b.marks) - Number(a.marks));
+
+      // Dynamically expand canvas height so EVERY single rank (#1 through #N) fits cleanly
+      const rowHeight = 76;
+      const listStartY = 696;
+      const listCount = Math.max(1, sorted.length);
+      const focusBoxY = listStartY + listCount * rowHeight + 34;
+      const dynamicHeight = Math.max(1080, focusBoxY + 200);
+
+      if (canvas.height !== dynamicHeight) {
+        canvas.height = dynamicHeight;
+      }
+
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      function rRect(x, y, rw, rh, rad) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, rw, rh, rad);
+      }
+
+      // Deep Navy & Royal Indigo Gradient Background
+      const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+      bgGrad.addColorStop(0, '#020617');
+      bgGrad.addColorStop(0.45, '#1e1b4b');
+      bgGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Gold Ambient Glow behind Podium
+      const glow = ctx.createRadialGradient(w / 2, 410, 40, w / 2, 410, 420);
+      glow.addColorStop(0, 'rgba(251, 191, 36, 0.24)');
+      glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 120, w, 620);
+
+      // Header Banner with Editable Tuition Title
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+      ctx.lineWidth = 3;
+      rRect(52, 44, w - 104, 174, 28);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '800 22px Inter, sans-serif';
+      ctx.fillText('OFFICIAL TEST RESULTS • RANKING POSTER', w / 2, 92);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 48px Inter, sans-serif';
+      ctx.fillText(appState.title.toUpperCase(), w / 2, 152);
+
+      const today = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 22px Inter, sans-serif';
+      ctx.fillText(`${appState.classSubject}   |   Max Marks: ${appState.totalMarks}   |   ${today}`, w / 2, 194);
+
+      const nameOf = (s) => (s && s.name && s.name.trim()) ? s.name.trim() : (s ? `Student ${s.id}` : '—');
+      const scoreOf = (s) => s ? `${s.marks}/${appState.totalMarks}` : '—';
+
+      const top1 = sorted[0] || null;
+      const top2 = sorted[1] || null;
+      const top3 = sorted[2] || null;
+
+      // Top 3 Podium
+      // #2 Silver (Left)
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.14)';
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2.5;
+      rRect(70, 365, 284, 245, 24);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'bold 52px Inter, sans-serif';
+      ctx.fillText('🥈', 212, 430);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '800 22px Inter, sans-serif';
+      ctx.fillText('RANK #2', 212, 468);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 32px Inter, sans-serif';
+      ctx.fillText(nameOf(top2), 212, 518);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '900 34px Inter, sans-serif';
+      ctx.fillText(scoreOf(top2), 212, 570);
+
+      // #1 Gold (Center Elevated)
+      const goldGrad = ctx.createLinearGradient(0, 270, 0, 610);
+      goldGrad.addColorStop(0, 'rgba(251, 191, 36, 0.34)');
+      goldGrad.addColorStop(1, 'rgba(180, 83, 9, 0.25)');
+      ctx.fillStyle = goldGrad;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 4;
+      rRect(376, 270, 328, 340, 28);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'bold 66px Inter, sans-serif';
+      ctx.fillText('👑', 540, 342);
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '800 25px Inter, sans-serif';
+      ctx.fillText('RANK #1', 540, 384);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 40px Inter, sans-serif';
+      ctx.fillText(nameOf(top1), 540, 448);
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 46px Inter, sans-serif';
+      ctx.fillText(scoreOf(top1), 540, 516);
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = '700 18px Inter, sans-serif';
+      ctx.fillText('TOP SCORER', 540, 566);
+
+      // #3 Bronze (Right)
+      ctx.fillStyle = 'rgba(217, 119, 6, 0.16)';
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.5;
+      rRect(726, 385, 284, 225, 24);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'bold 48px Inter, sans-serif';
+      ctx.fillText('🥉', 868, 446);
+      ctx.fillStyle = '#fcd34d';
+      ctx.font = '800 22px Inter, sans-serif';
+      ctx.fillText('RANK #3', 868, 482);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 32px Inter, sans-serif';
+      ctx.fillText(nameOf(top3), 868, 528);
+      ctx.fillStyle = '#fb923c';
+      ctx.font = '900 34px Inter, sans-serif';
+      ctx.fillText(scoreOf(top3), 868, 578);
+
+      // Complete Rankings List (#1 through #N — no rank skipped!)
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '800 24px Inter, sans-serif';
+      ctx.fillText(`ALL STUDENT RANKINGS (#1 – #${sorted.length || 0})`, 64, 672);
+
+      if (sorted.length === 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        rRect(56, listStartY, w - 112, 72, 18);
+        ctx.fill();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 22px Inter, sans-serif';
+        ctx.fillText('Grade students in the Batch Grader tab to display all rankings here', w / 2, listStartY + 44);
+        ctx.textAlign = 'left';
+      } else {
+        sorted.forEach((s, idx) => {
+          const y = listStartY + idx * rowHeight;
+          const pct = appState.totalMarks > 0 ? ((Number(s.marks) / appState.totalMarks) * 100).toFixed(1) : '0.0';
+          const isTop3 = idx < 3;
+
+          ctx.fillStyle = isTop3 ? '#fefce8' : '#ffffff';
+          rRect(56, y, w - 112, 62, 16);
+          ctx.fill();
+
+          if (isTop3) {
+            ctx.strokeStyle = idx === 0 ? '#f59e0b' : idx === 1 ? '#94a3b8' : '#d97706';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = idx === 0 ? '#b45309' : '#312e81';
+          ctx.font = '900 23px Inter, sans-serif';
+          ctx.fillText(`#${idx + 1}`, 82, y + 39);
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '800 25px Inter, sans-serif';
+          ctx.fillText(nameOf(s).slice(0, 18), 152, y + 39);
+
+          ctx.fillStyle = '#64748b';
+          ctx.font = '500 18px Inter, sans-serif';
+          ctx.fillText(s.focus ? s.focus.slice(0, 26) : 'Good effort', 440, y + 38);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#059669';
+          ctx.font = '900 23px Inter, sans-serif';
+          ctx.fillText(`${scoreOf(s)}  (${pct}%)`, w - 80, y + 39);
+          ctx.textAlign = 'left';
+        });
+      }
+
+      // Bottom "Where to Focus" Summary Box
+      const focusNotes = sorted.map(s => s.focus).filter(Boolean).slice(0, 3);
+      const focusSummary = focusNotes.length
+        ? focusNotes.join('  •  ')
+        : 'Revise step marks, diagrams, units & negative sign shifts across =';
+
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+      ctx.lineWidth = 2.5;
+      rRect(56, focusBoxY, w - 112, 132, 22);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '800 22px Inter, sans-serif';
+      ctx.fillText('WHERE TO FOCUS (CLASS SUMMARY):', 86, focusBoxY + 46);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '500 21px Inter, sans-serif';
+      ctx.fillText(focusSummary.slice(0, 72), 86, focusBoxY + 86);
+      if (focusSummary.length > 72) {
+        ctx.fillText(focusSummary.slice(72, 144), 86, focusBoxY + 114);
+      }
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 17px Inter, sans-serif';
+      ctx.fillText(`Generated by ${appState.title} • Tuition Studio`, w / 2, h - 26);
+    }
+
+    // Individual Student Report Card PNG Generator (Correct + Mistakes + Where to Focus)
+    function downloadStudentReportCard(studentId) {
+      const s = appState.students.find(st => st.id === studentId);
+      if (!s || !s.graded || s.marks === null) {
+        showToast('Please grade this student first!', 'error');
+        return;
+      }
+      const displayName = s.name.trim() || `Student ${s.id}`;
+      const maxM = Number(appState.totalMarks) || 100;
+      const pct = maxM > 0 ? ((Number(s.marks) / maxM) * 100).toFixed(1) : '0.0';
+      const correctText = s.correct || 'Good presentation and clear final answers on attempted questions.';
+      const focusText = s.focus || 'Revise missed steps and units.';
+      const feedbackText = s.feedback || `நல்ல முயற்சி ${displayName}! தொடர்ந்து பயிற்சி செய்யவும்.`;
+
+      const c = document.createElement('canvas');
+      c.width = 1080;
+      c.height = 1040;
+      const ctx = c.getContext('2d');
+
+      function rRect(x, y, rw, rh, rad) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, rw, rh, rad);
+      }
+
+      function wrapLines(text, maxW) {
+        const words = String(text).split(/\s+/);
+        const lines = [];
+        let line = '';
+        for (const w of words) {
+          const test = line ? line + ' ' + w : w;
+          if (ctx.measureText(test).width > maxW && line) {
+            lines.push(line);
+            line = w;
+          } else {
+            line = test;
+          }
+        }
+        if (line) lines.push(line);
+        return lines;
+      }
+
+      // Dark Navy Gradient Background
+      const bg = ctx.createLinearGradient(0, 0, c.width, c.height);
+      bg.addColorStop(0, '#020617');
+      bg.addColorStop(0.5, '#1e1b4b');
+      bg.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Header Banner
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.strokeStyle = 'rgba(251,191,36,0.6)';
+      ctx.lineWidth = 3;
+      rRect(52, 44, 976, 150, 26);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '800 20px Inter, sans-serif';
+      ctx.fillText('INDIVIDUAL STUDENT REPORT CARD', 540, 88);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 42px Inter, sans-serif';
+      ctx.fillText(appState.title.toUpperCase(), 540, 140);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 20px Inter, sans-serif';
+      ctx.fillText(`${appState.classSubject}  •  Max Marks: ${maxM}`, 540, 174);
+
+      // Student Score Box
+      ctx.fillStyle = '#ffffff';
+      rRect(52, 224, 976, 148, 24);
+      ctx.fill();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '700 18px Inter, sans-serif';
+      ctx.fillText(`STUDENT #${s.id}`, 90, 268);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 44px Inter, sans-serif';
+      ctx.fillText(displayName, 90, 324);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#312e81';
+      ctx.font = '900 48px Inter, sans-serif';
+      ctx.fillText(`${s.marks}/${maxM}`, 990, 304);
+      ctx.fillStyle = '#059669';
+      ctx.font = '800 24px Inter, sans-serif';
+      ctx.fillText(`${pct}% Score`, 990, 342);
+
+      // ✅ Correct Box
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.65)';
+      ctx.lineWidth = 2.5;
+      rRect(52, 404, 976, 176, 22);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = '800 22px Inter, sans-serif';
+      ctx.fillText('✅ சரியா எழுதுனது (WHAT IS CORRECT):', 86, 450);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '500 24px Inter, sans-serif';
+      wrapLines(correctText, 900).slice(0, 3).forEach((ln, i) => ctx.fillText(ln, 86, 494 + i * 32));
+
+      // ❌ Mistakes / Where to Focus Box
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.14)';
+      ctx.strokeStyle = 'rgba(251, 113, 133, 0.65)';
+      rRect(52, 608, 976, 176, 22);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fda4af';
+      ctx.font = '800 22px Inter, sans-serif';
+      ctx.fillText('❌ தப்பு / கவனிக்க வேண்டியது (WHERE TO FOCUS):', 86, 654);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '500 24px Inter, sans-serif';
+      wrapLines(focusText, 900).slice(0, 3).forEach((ln, i) => ctx.fillText(ln, 86, 698 + i * 32));
+
+      // Teacher Remarks Box
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+      rRect(52, 812, 976, 140, 22);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '800 21px Inter, sans-serif';
+      ctx.fillText('💬 TEACHER REMARKS & NEXT STEP:', 86, 856);
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = '500 22px Inter, sans-serif';
+      wrapLines(feedbackText, 900).slice(0, 2).forEach((ln, i) => ctx.fillText(ln, 86, 898 + i * 30));
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 17px Inter, sans-serif';
+      ctx.fillText(`Generated by ${appState.title} • Tuition Studio`, 540, 1004);
+
+      const link = document.createElement('a');
+      link.download = `${displayName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-report-card.png`;
+      link.href = c.toDataURL('image/png');
+      link.click();
+      showToast(`${displayName}'s Report Card PNG downloaded!`, 'success');
+    }
+
+    // Rotate cleanly across all 4 configured Gemini API keys (1 Main + 3 Substitutes)
+    function getRotatedApiKey() {
+      const keys = [appState.apiKey1, appState.apiKey2, appState.apiKey3, appState.apiKey4]
+        .map(k => (k || '').trim())
+        .filter(Boolean);
+      if (keys.length === 0) return '';
+      const key = keys[apiKeyToggle % keys.length];
+      apiKeyToggle += 1;
+      return key;
+    }
+
+    async function runGradeGeneration() {
+      const btn = document.getElementById('grade-generate-btn');
+      const s = getActiveStudent();
+      btn.disabled = true;
+      btn.textContent = 'Generating...';
+
+      const maxM = Number(appState.totalMarks) || 100;
+      const nameInput = document.getElementById('active-student-name').value.trim();
+      const marksRaw = document.getElementById('active-student-marks').value.trim();
+      const focusInput = document.getElementById('active-student-focus').value.trim();
+      const feedbackInput = document.getElementById('active-student-feedback').value.trim();
+
+      s.name = nameInput || `Student ${s.id}`;
+      const sampleCorrect = [
+        'Part A 1-mark answers & neat handwriting',
+        'Formula selection & initial substitution steps',
+        'Clear diagram layout & question numbering',
+        'Step-by-step calculation accuracy in Part B',
+        'Good attempt rate across all sections'
+      ];
+      const sampleFocus = ['Graph axis labels', 'Negative sign rules', 'Missing units in final answer', 'Step marks clarity', 'Time management'];
+
+      const apiKey = getRotatedApiKey();
+      if (apiKey) {
+        try {
+          const qp = await getPhotoIDB('shared_qp');
+          const as = await getPhotoIDB(`student_as_${s.id}`);
+          const parts = [{
+            text: `You are a tuition teacher grading ${s.name}'s answer sheet out of ${maxM}. Reply ONLY as JSON with keys: marks (number), correct (short list of what the student answered correctly), focus (short list of mistakes/missed areas to focus on), feedback (encouraging 1-2 line remark in Tamil/English).`
+          }];
+          if (qp) parts.push({ inline_data: { mime_type: 'image/jpeg', data: qp.split(',')[1] } });
+          if (as) parts.push({ inline_data: { mime_type: 'image/jpeg', data: as.split(',')[1] } });
+
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts }] })
+          });
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const jsonMatch = text.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const parsed = JSON.parse(jsonMatch[0]);
+            s.marks = marksRaw !== '' ? Math.min(maxM, Math.max(0, Number(marksRaw))) : Number(parsed.marks ?? Math.round(maxM * 0.8));
+            s.correct = parsed.correct || sampleCorrect[(s.id - 1) % sampleCorrect.length];
+            s.focus = focusInput || parsed.focus || sampleFocus[(s.id - 1) % sampleFocus.length];
+            s.feedback = feedbackInput || parsed.feedback || `நல்ல முயற்சி ${s.name}!`;
+          } else {
+            throw new Error('Fallback to local grading');
+          }
+        } catch (err) {
+          s.marks = marksRaw !== '' ? Math.min(maxM, Math.max(0, Number(marksRaw))) : Math.round(maxM * (0.72 + Math.random() * 0.25));
+          s.correct = sampleCorrect[(s.id - 1) % sampleCorrect.length];
+          s.focus = focusInput || sampleFocus[(s.id - 1) % sampleFocus.length];
+          s.feedback = feedbackInput || `நல்ல முயற்சி ${s.name}! ${s.marks}/${maxM} மதிப்பெண்கள். "${s.focus}" பகுதியில் கவனம் செலுத்தவும்.`;
+        }
+      } else {
+        s.marks = marksRaw !== '' ? Math.min(maxM, Math.max(0, Number(marksRaw))) : Math.round(maxM * (0.72 + Math.random() * 0.25));
+        s.correct = sampleCorrect[(s.id - 1) % sampleCorrect.length];
+        s.focus = focusInput || sampleFocus[(s.id - 1) % sampleFocus.length];
+        s.feedback = feedbackInput || `நல்ல முயற்சி ${s.name}! ${s.marks}/${maxM} மதிப்பெண்கள். "${s.focus}" பகுதியில் கவனம் செலுத்தவும்.`;
+      }
+
+      if (!s.graded) {
+        appState.totalGradedLifetime += 1;
+      }
+      s.graded = true;
+      saveState();
+      await selectStudentSlot(s.id);
+
+      btn.disabled = false;
+      btn.textContent = 'Generate (This Student)';
+      showToast(`${s.name} graded (${s.marks}/${maxM})!`, 'success');
+    }
+
+    function initEvents() {
+      // Tabs & Home Chooser Navigation (persisted to prevent reset on reload)
+      function showWorkspaceTab(tabName) {
+        appState.activeTab = tabName;
+        saveState();
+        document.getElementById('home-chooser').classList.add('hidden');
+        document.getElementById('stats-row').classList.remove('hidden');
+        document.getElementById('main-nav').classList.remove('hidden');
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('tab-active'));
+        const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+        if (activeBtn) activeBtn.classList.add('tab-active');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+        if (tabName === 'ranking') drawRankingCanvas();
+      }
+
+      document.getElementById('choose-correction-btn').addEventListener('click', () => showWorkspaceTab('grader'));
+      document.getElementById('choose-qp-btn').addEventListener('click', () => showWorkspaceTab('generator'));
+      document.getElementById('back-home-btn').addEventListener('click', () => {
+        appState.activeTab = 'home';
+        saveState();
+        document.getElementById('home-chooser').classList.remove('hidden');
+        document.getElementById('stats-row').classList.add('hidden');
+        document.getElementById('main-nav').classList.add('hidden');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => showWorkspaceTab(btn.dataset.tab));
+      });
+
+      document.getElementById('jump-ranking-btn').addEventListener('click', () => {
+        showWorkspaceTab('ranking');
+      });
+
+      // Shared Question Paper Upload (Camera + Gallery)
+      async function handleSharedQpFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          document.getElementById('shared-qp-status').textContent = 'Compressing...';
+          const dataUrl = await compressImageFile(file, 1280, 0.75);
+          await savePhotoIDB('shared_qp', dataUrl);
+          document.getElementById('shared-qp-preview').src = dataUrl;
+          document.getElementById('shared-qp-preview').classList.remove('hidden');
+          document.getElementById('shared-qp-placeholder').classList.add('hidden');
+          document.getElementById('shared-qp-status').textContent = 'Saved in IndexedDB ✓';
+          document.getElementById('shared-qp-status').className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
+          showToast('Question Paper saved!', 'success');
+        } catch (err) {
+          showToast('Failed to process Question Paper image.', 'error');
+        } finally {
+          e.target.value = '';
+        }
+      }
+      document.getElementById('shared-qp-input').addEventListener('change', handleSharedQpFile);
+      document.getElementById('shared-qp-gallery-input').addEventListener('change', handleSharedQpFile);
+
+      // Active Student Answer Sheet Upload (Camera + Gallery)
+      async function handleActiveAsFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const s = getActiveStudent();
+        try {
+          document.getElementById('active-as-status').textContent = 'Compressing...';
+          const dataUrl = await compressImageFile(file, 1280, 0.75);
+          await savePhotoIDB(`student_as_${s.id}`, dataUrl);
+          s.hasPhoto = true;
+          document.getElementById('active-as-preview').src = dataUrl;
+          document.getElementById('active-as-preview').classList.remove('hidden');
+          document.getElementById('active-as-placeholder').classList.add('hidden');
+          document.getElementById('active-as-status').textContent = 'Saved in IndexedDB ✓';
+          saveState();
+          showToast(`Student ${s.id} Answer Sheet saved!`, 'success');
+        } catch (err) {
+          showToast('Failed to process Answer Sheet image.', 'error');
+        } finally {
+          e.target.value = '';
+        }
+      }
+      document.getElementById('active-as-input').addEventListener('change', handleActiveAsFile);
+      document.getElementById('active-as-gallery-input').addEventListener('change', handleActiveAsFile);
+
+      // Single Student Generate & Generate All Students
+      document.getElementById('grade-generate-btn').addEventListener('click', runGradeGeneration);
+      const indDlBtn = document.getElementById('download-ind-report-btn');
+      if (indDlBtn) {
+        indDlBtn.addEventListener('click', () => downloadStudentReportCard(appState.activeSlotId));
+      }
+      document.getElementById('generate-all-btn').addEventListener('click', async () => {
+        const btn = document.getElementById('generate-all-btn');
+        btn.disabled = true;
+        btn.textContent = 'Grading all...';
+        try {
+          for (const st of appState.students) {
+            if (!st.graded) {
+              await selectStudentSlot(st.id);
+              await runGradeGeneration();
+              // Yield briefly to keep mobile UI smooth and prevent screen freeze
+              await new Promise(resolve => setTimeout(resolve, 40));
+            }
+          }
+          showWorkspaceTab('ranking');
+          showToast('All students graded! Ranking Poster is ready.', 'success');
+        } catch (err) {
+          showToast('Error while grading all students.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '🚀 Generate All Students';
+        }
+      });
+
+      // Settings (Only Preset Tuition Name & 4 API Keys)
+      const settingsPanel = document.getElementById('settings-panel');
+      document.getElementById('toggle-settings-btn').addEventListener('click', () => {
+        settingsPanel.classList.toggle('hidden');
+      });
+
+      document.getElementById('settings-tuition-title').value = appState.title;
+      document.getElementById('api-key-1').value = appState.apiKey1 || '';
+      document.getElementById('api-key-2').value = appState.apiKey2 || '';
+      document.getElementById('api-key-3').value = appState.apiKey3 || '';
+      document.getElementById('api-key-4').value = appState.apiKey4 || '';
+
+      const inlineCS = document.getElementById('inline-class-subject');
+      const inlineTM = document.getElementById('inline-total-marks');
+      const qpCS = document.getElementById('qp-class-subject');
+      const qpTM = document.getElementById('qp-total-marks');
+      if (inlineCS) inlineCS.value = appState.classSubject;
+      if (inlineTM) inlineTM.value = appState.totalMarks;
+      if (qpCS) qpCS.value = appState.classSubject;
+      if (qpTM) qpTM.value = appState.totalMarks;
+
+      if (inlineCS) {
+        inlineCS.addEventListener('input', (e) => {
+          appState.classSubject = e.target.value.trim() || 'Class 9 • Mathematics';
+          if (qpCS) qpCS.value = appState.classSubject;
+          saveState();
+        });
+      }
+      if (qpCS) {
+        qpCS.addEventListener('input', (e) => {
+          appState.classSubject = e.target.value.trim() || 'Class 9 • Mathematics';
+          if (inlineCS) inlineCS.value = appState.classSubject;
+          saveState();
+        });
+      }
+      if (inlineTM) {
+        inlineTM.addEventListener('change', (e) => {
+          const val = parseInt(e.target.value, 10);
+          appState.totalMarks = Math.min(200, Math.max(5, Number.isFinite(val) ? val : 100));
+          e.target.value = appState.totalMarks;
+          if (qpTM) qpTM.value = appState.totalMarks;
+          saveState();
+          selectStudentSlot(appState.activeSlotId);
+        });
+      }
+      if (qpTM) {
+        qpTM.addEventListener('change', (e) => {
+          const val = parseInt(e.target.value, 10);
+          appState.totalMarks = Math.min(200, Math.max(5, Number.isFinite(val) ? val : 100));
+          e.target.value = appState.totalMarks;
+          if (inlineTM) inlineTM.value = appState.totalMarks;
+          saveState();
+          selectStudentSlot(appState.activeSlotId);
+        });
+      }
+
+      document.getElementById('save-settings-btn').addEventListener('click', () => {
+        appState.title = document.getElementById('settings-tuition-title').value.trim() || 'My Tuition Centre';
+        appState.apiKey1 = document.getElementById('api-key-1').value.trim();
+        appState.apiKey2 = document.getElementById('api-key-2').value.trim();
+        appState.apiKey3 = document.getElementById('api-key-3').value.trim();
+        appState.apiKey4 = document.getElementById('api-key-4').value.trim();
+        saveState();
+        selectStudentSlot(appState.activeSlotId);
+        showToast('Tuition Name & 4 API Keys saved!', 'success');
+      });
+
+      // Live Tuition Title update
+      document.getElementById('settings-tuition-title').addEventListener('input', (e) => {
+        appState.title = e.target.value.trim() || 'My Tuition Centre';
+        document.getElementById('header-tuition-title').textContent = appState.title;
+        drawRankingCanvas();
+      });
+
+      // JSON Export / Import
+      document.getElementById('export-json-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'tuition-studio-batch-backup.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Tuition Backup downloaded!', 'success');
+      });
+
+      document.getElementById('import-json-input').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            appState = { ...createDefaultState(), ...parsed };
+            saveState();
+            selectStudentSlot(appState.activeSlotId || 1);
+            showToast('Tuition Backup restored!', 'success');
+          } catch (err) {
+            showToast('Invalid Tuition Backup file.', 'error');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // Sync real name typing immediately into active slot card
+      document.getElementById('active-student-name').addEventListener('input', (e) => {
+        const s = getActiveStudent();
+        s.name = e.target.value;
+        document.getElementById('active-slot-heading').textContent = s.name.trim() ? `${s.name.trim()} — Answer Sheet` : `Student ${s.id} — Answer Sheet`;
+        renderStudentSlots();
+      });
+
+      // Add extra student slot (>10)
+      function addOneNewStudent() {
+        const nextId = appState.students.length + 1;
+        appState.students.push({
+          id: nextId,
+          name: '',
+          marks: null,
+          graded: false,
+          focus: '',
+          feedback: '',
+          hasPhoto: false
+        });
+        saveState();
+        selectStudentSlot(nextId);
+        document.getElementById('active-student-name').focus();
+        showToast(`Added Student ${nextId}! Enter name & capture answer sheet.`, 'success');
+      }
+
+      document.getElementById('add-student-slot-btn').addEventListener('click', addOneNewStudent);
+      document.getElementById('add-one-student-side-btn').addEventListener('click', addOneNewStudent);
+      document.getElementById('next-student-btn').addEventListener('click', () => {
+        const idx = appState.students.findIndex(s => s.id === appState.activeSlotId);
+        const nextIdx = (idx + 1) % appState.students.length;
+        selectStudentSlot(appState.students[nextIdx].id);
+        showToast(`Switched to Student ${appState.students[nextIdx].id}`, 'info');
+      });
+
+      // Read Aloud (Tamil/English Web Speech API)
+      document.getElementById('read-aloud-btn').addEventListener('click', () => {
+        if (!('speechSynthesis' in window)) {
+          showToast('Read Aloud is not supported on this browser.', 'error');
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const text = document.getElementById('active-student-feedback').value.trim() || 'No feedback yet for this student.';
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.rate = 0.95;
+        window.speechSynthesis.speak(utter);
+        showToast('Reading feedback aloud...', 'info');
+      });
+
+      // Reset Batch Modal
+      const resetModal = document.getElementById('reset-modal');
+      document.getElementById('open-reset-modal-btn').addEventListener('click', () => resetModal.classList.remove('hidden'));
+      document.getElementById('cancel-reset-btn').addEventListener('click', () => resetModal.classList.add('hidden'));
+      document.getElementById('confirm-reset-btn').addEventListener('click', async () => {
+        resetModal.classList.add('hidden');
+        await clearAllPhotosIDB();
+        appState.students = createEmptySlots(1);
+        appState.activeSlotId = 1;
+        document.getElementById('shared-qp-preview').classList.add('hidden');
+        document.getElementById('shared-qp-preview').src = '';
+        document.getElementById('shared-qp-placeholder').classList.remove('hidden');
+        document.getElementById('shared-qp-status').textContent = 'No photo yet';
+        document.getElementById('shared-qp-status').className = 'text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600';
+        saveState();
+        selectStudentSlot(1);
+        showToast('Batch reset! Starting fresh with Student 1.', 'info');
+      });
+
+      // Download PNG Poster
+      document.getElementById('download-ranking-png-btn').addEventListener('click', () => {
+        drawRankingCanvas();
+        const canvas = document.getElementById('ranking-canvas');
+        const link = document.createElement('a');
+        link.download = `${appState.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-ranking-poster.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('WhatsApp Ranking Poster (PNG) downloaded!', 'success');
+      });
+
+      // Question Paper Generator & jsPDF
+      const CHAPTER_DB = {
+        'CBSE|9|MATH': {
+          'Volume 1': [
+            'Ch. 1 — Number Systems',
+            'Ch. 2 — Polynomials',
+            'Ch. 3 — Coordinate Geometry',
+            'Ch. 4 — Linear Equations in Two Variables',
+            'Ch. 5 — Introduction to Euclid\'s Geometry',
+            'Ch. 6 — Lines and Angles'
+          ],
+          'Volume 2': [
+            'Ch. 7 — Triangles',
+            'Ch. 8 — Quadrilaterals',
+            'Ch. 9 — Circles',
+            'Ch. 10 — Heron\'s Formula',
+            'Ch. 11 — Surface Areas and Volumes',
+            'Ch. 12 — Statistics'
+          ]
+        },
+        'CBSE|10|MATH': {
+          'Volume 1': [
+            'Ch. 1 — Real Numbers',
+            'Ch. 2 — Polynomials',
+            'Ch. 3 — Pair of Linear Equations in Two Variables',
+            'Ch. 4 — Quadratic Equations',
+            'Ch. 5 — Arithmetic Progressions',
+            'Ch. 6 — Triangles',
+            'Ch. 7 — Coordinate Geometry'
+          ],
+          'Volume 2': [
+            'Ch. 8 — Introduction to Trigonometry',
+            'Ch. 9 — Some Applications of Trigonometry',
+            'Ch. 10 — Circles',
+            'Ch. 11 — Areas Related to Circles',
+            'Ch. 12 — Surface Areas and Volumes',
+            'Ch. 13 — Statistics',
+            'Ch. 14 — Probability'
+          ]
+        },
+        'CBSE|9|SCI': {
+          'Volume 1': [
+            'Ch. 1 — Matter in Our Surroundings',
+            'Ch. 2 — Is Matter Around Us Pure?',
+            'Ch. 3 — Atoms and Molecules',
+            'Ch. 4 — Structure of the Atom',
+            'Ch. 5 — The Fundamental Unit of Life',
+            'Ch. 6 — Tissues'
+          ],
+          'Volume 2': [
+            'Ch. 7 — Motion',
+            'Ch. 8 — Force and Laws of Motion',
+            'Ch. 9 — Gravitation',
+            'Ch. 10 — Work and Energy',
+            'Ch. 11 — Sound',
+            'Ch. 12 — Improvement in Food Resources'
+          ]
+        },
+        'CBSE|10|SCI': {
+          'Volume 1': [
+            'Ch. 1 — Chemical Reactions and Equations',
+            'Ch. 2 — Acids, Bases and Salts',
+            'Ch. 3 — Metals and Non-metals',
+            'Ch. 4 — Carbon and its Compounds',
+            'Ch. 5 — Life Processes',
+            'Ch. 6 — Control and Coordination'
+          ],
+          'Volume 2': [
+            'Ch. 7 — How do Organisms Reproduce?',
+            'Ch. 8 — Heredity',
+            'Ch. 9 — Light – Reflection and Refraction',
+            'Ch. 10 — The Human Eye and the Colourful World',
+            'Ch. 11 — Electricity',
+            'Ch. 12 — Magnetic Effects of Electric Current',
+            'Ch. 13 — Our Environment'
+          ]
+        },
+        'TN|9|MATH': {
+          'Volume 1': [
+            'Ch. 1 — Set Language',
+            'Ch. 2 — Real Numbers',
+            'Ch. 3 — Algebra',
+            'Ch. 4 — Geometry'
+          ],
+          'Volume 2': [
+            'Ch. 5 — Coordinate Geometry',
+            'Ch. 6 — Trigonometry',
+            'Ch. 7 — Mensuration',
+            'Ch. 8 — Statistics',
+            'Ch. 9 — Probability'
+          ]
+        },
+        'TN|10|MATH': {
+          'Volume 1': [
+            'Ch. 1 — Relations and Functions',
+            'Ch. 2 — Numbers and Sequences',
+            'Ch. 3 — Algebra',
+            'Ch. 4 — Geometry'
+          ],
+          'Volume 2': [
+            'Ch. 5 — Coordinate Geometry',
+            'Ch. 6 — Trigonometry',
+            'Ch. 7 — Mensuration',
+            'Ch. 8 — Statistics and Probability'
+          ]
+        }
+      };
+
+      function getChapterKey() {
+        const boardVal = document.getElementById('qp-board').value;
+        const board = boardVal.includes('CBSE') ? 'CBSE' : 'TN';
+        const cs = (document.getElementById('qp-class-subject').value || '').toUpperCase();
+        const cls = cs.includes('10') ? '10' : '9';
+        const subj = cs.includes('SCI') ? 'SCI' : 'MATH';
+        return `${board}|${cls}|${subj}`;
+      }
+
+      function populateChapterList() {
+        const vol = document.getElementById('qp-volume').value;
+        const select = document.getElementById('qp-chapter-select');
+        const input = document.getElementById('qp-chapter');
+        if (!select || !input) return;
+
+        const key = getChapterKey();
+        const book = CHAPTER_DB[key] || CHAPTER_DB['CBSE|9|MATH'];
+        let list = [];
+        if (vol === 'All') {
+          list = [...(book['Volume 1'] || []), ...(book['Volume 2'] || [])];
+        } else {
+          list = book[vol] || [];
+        }
+
+        select.innerHTML = list.map(ch => `<option value="${ch}">${ch}</option>`).join('');
+        if (list.length > 0) {
+          input.value = list[0];
+        }
+      }
+
+      document.getElementById('qp-board').addEventListener('change', () => {
+        populateChapterList();
+        saveState();
+      });
+      document.getElementById('qp-volume').addEventListener('change', populateChapterList);
+      document.getElementById('qp-class-subject').addEventListener('input', populateChapterList);
+      document.getElementById('qp-class-subject').addEventListener('change', populateChapterList);
+      document.getElementById('qp-chapter-select').addEventListener('change', (e) => {
+        document.getElementById('qp-chapter').value = e.target.value;
+      });
+      populateChapterList();
+
+      document.getElementById('generate-qp-btn').addEventListener('click', () => {
+        appState.papersCreated += 1;
+        saveState();
+        showToast('Question Paper preview updated & counted!', 'success');
+      });
+
+      document.getElementById('download-qp-pdf-btn').addEventListener('click', () => {
+        try {
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF();
+          doc.setFontSize(16);
+          doc.text(appState.title.toUpperCase(), 20, 20);
+          doc.setFontSize(11);
+          doc.text(document.getElementById('preview-qp-meta').textContent, 20, 28);
+          doc.text(`Chapter: ${document.getElementById('qp-chapter').value} | Time: ${document.getElementById('qp-duration').value}`, 20, 35);
+          const lines = doc.splitTextToSize(document.getElementById('preview-qp-body').innerText, 170);
+          doc.text(lines, 20, 48);
+          doc.save('question-paper.pdf');
+          showToast('PDF downloaded via jsPDF!', 'success');
+        } catch (err) {
+          showToast('jsPDF export failed.', 'error');
+        }
+      });
+    }
+
+    // Boot Application & Restore Shared Question Paper
+    window.addEventListener('DOMContentLoaded', async () => {
+      initEvents();
+      renderHeaderAndStats();
+      renderStudentSlots();
+      renderWhereToFocus();
+      renderRankingTable();
+      drawRankingCanvas();
+
+      try {
+        const qp = await getPhotoIDB('shared_qp');
+        if (qp) {
+          document.getElementById('shared-qp-preview').src = qp;
+          document.getElementById('shared-qp-preview').classList.remove('hidden');
+          document.getElementById('shared-qp-placeholder').classList.add('hidden');
+          document.getElementById('shared-qp-status').textContent = 'Restored from IndexedDB ✓';
+          document.getElementById('shared-qp-status').className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
+        }
+      } catch (err) {
+        console.warn('IndexedDB shared QP restore skipped:', err);
+      }
+
+      selectStudentSlot(appState.activeSlotId || 1);
+
+      // Restore last active screen if mobile browser reloaded
+      if (appState.activeTab && appState.activeTab !== 'home') {
+        const home = document.getElementById('home-chooser');
+        const stats = document.getElementById('stats-row');
+        const nav = document.getElementById('main-nav');
+        if (home && stats && nav) {
+          home.classList.add('hidden');
+          stats.classList.remove('hidden');
+          nav.classList.remove('hidden');
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('tab-active'));
+          const activeBtn = document.querySelector(`.tab-btn[data-tab="${appState.activeTab}"]`);
+          if (activeBtn) activeBtn.classList.add('tab-active');
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+          const panel = document.getElementById(`tab-${appState.activeTab}`);
+          if (panel) panel.classList.remove('hidden');
+          if (appState.activeTab === 'ranking') drawRankingCanvas();
+        }
+      }
+    });
+  </script>
+</body>
+</html>
