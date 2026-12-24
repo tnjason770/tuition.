@@ -98,29 +98,18 @@
     <!-- Collapsible Settings Bar -->
     <div id="settings-panel" class="hidden border-t border-white/10 bg-slate-900/95">
       <div class="max-w-6xl mx-auto px-4 py-4 space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-[11px] font-semibold text-amber-300 mb-1">Tuition Name (Preset)</label>
+            <label class="block text-[11px] font-semibold text-amber-300 mb-1">Tuition Name</label>
             <input id="settings-tuition-title" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-sm font-semibold focus:ring-2 focus:ring-amber-400 outline-none" />
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-slate-300 mb-1">OpenAI API Key 1 (Main)</label>
-            <input id="api-key-1" type="password" placeholder="Main key" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-sm focus:ring-2 focus:ring-amber-400 outline-none" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-300 mb-1">OpenAI API Key 2 (Sub 1)</label>
-            <input id="api-key-2" type="password" placeholder="Substitute key 1" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-sm focus:ring-2 focus:ring-amber-400 outline-none" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-300 mb-1">OpenAI API Key 3 (Sub 2)</label>
-            <input id="api-key-3" type="password" placeholder="Substitute key 2" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-sm focus:ring-2 focus:ring-amber-400 outline-none" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-300 mb-1">OpenAI API Key 4 (Sub 3)</label>
-            <input id="api-key-4" type="password" placeholder="Substitute key 3" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-sm focus:ring-2 focus:ring-amber-400 outline-none" />
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">OpenAI API key (answer-key generation only)</label>
+            <input id="api-key-1" type="password" placeholder="Enter your OpenAI API key" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-sm focus:ring-2 focus:ring-amber-400 outline-none" />
           </div>
         </div>
-        <div class="max-w-sm">\n          <label class="block text-[11px] font-semibold text-slate-300 mb-1">OpenAI model</label>\n          <input id="api-model" type="text" placeholder="gpt-6.2-sol" class="w-full px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-sm focus:ring-2 focus:ring-amber-400 outline-none" />\n        </div>\n        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+        <p class="text-xs text-slate-300">The API key is used only when drafting an answer key from the question-paper photo. Grading and marks stay in this app.</p>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
           <div class="flex flex-wrap gap-2">
             <button id="save-settings-btn" type="button" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition">
               Save Settings
@@ -134,7 +123,7 @@
             </label>
           </div>
           <p class="text-[11px] text-slate-400">
-            OpenAI API keys are saved in this browser. Backups exclude API keys. API usage may incur separate charges. Class, Subject &amp; Total Marks are on the Question Paper screen.
+            OpenAI API key is used only for answer-key drafts and is excluded from backups. Class, Subject &amp; Total Marks are on the Question Paper screen.
           </p>
         </div>
       </div>
@@ -306,7 +295,7 @@
         <div>
           <label for="answer-key-text" class="block text-[11px] font-bold text-slate-700 mb-1">Typed or generated answer key</label>
           <textarea id="answer-key-text" rows="5" placeholder="Generate a draft or type the answer key here." class="w-full px-3 py-2.5 rounded-xl border border-indigo-200 bg-white text-xs sm:text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
-          <p id="answer-key-status" class="text-[11px] font-semibold text-indigo-700 mt-1">Question-paper, answer-key, and student photos are sent to OpenAI using your OpenAI API key.</p>
+          <p id="answer-key-status" class="text-[11px] font-semibold text-indigo-700 mt-1">The question-paper photo is sent only when you draft an answer key. Student answer sheets stay in this app.</p>
         </div>
       </div>
 
@@ -600,11 +589,7 @@
         classSubject: 'Class 9 • Mathematics',
         totalMarks: 100,
         apiKey1: '',
-        apiKey2: '',
-        apiKey3: '',
-        apiKey4: '',
         answerKeyText: '',
-        apiModel: 'gpt-6.2-sol',
         activeTab: 'home',
         papersCreated: 14,
         totalGradedLifetime: 38,
@@ -614,7 +599,8 @@
     }
 
     let appState = loadState();
-    let apiKeyToggle = 0;
+    delete appState.apiKey2; delete appState.apiKey3; delete appState.apiKey4; delete appState.apiModel;
+    try { localStorage.setItem(LS_KEY, JSON.stringify(appState)); } catch (err) {}
 
     function loadState() {
       try {
@@ -1281,16 +1267,8 @@
       showToast(`${displayName}'s Report Card PNG downloaded!`, 'success');
     }
 
-    // Rotate cleanly across all 4 configured OpenAI API keys (1 Main + 3 Substitutes)
-    function getRotatedApiKey() {
-      const keys = [appState.apiKey1, appState.apiKey2, appState.apiKey3, appState.apiKey4]
-        .map(k => (k || '').trim())
-        .filter(Boolean);
-      if (keys.length === 0) return '';
-      const key = keys[apiKeyToggle % keys.length];
-      apiKeyToggle += 1;
-      return key;
-    }
+    // API key is only used to draft an answer key from the question-paper photo.
+    function getRotatedApiKey() { return (appState.apiKey1 || '').trim(); }
 
 
     async function requestOpenAI(apiKey, prompt, imageUrls = []) {
@@ -1298,7 +1276,7 @@
       const response = await fetch('https://api.openai.com/v1/responses', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-        body: JSON.stringify({ model: appState.apiModel || 'gpt-6.2-sol', input: [{ role: 'user', content }] })
+        body: JSON.stringify({ model: 'gpt-6.2-sol', input: [{ role: 'user', content }] })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error?.message || 'OpenAI API request failed.');
@@ -1319,51 +1297,16 @@
       const feedbackInput = document.getElementById('active-student-feedback').value.trim();
 
       s.name = nameInput || `Student ${s.id}`;
-      const sampleCorrect = [
-        'Part A 1-mark answers & neat handwriting',
-        'Formula selection & initial substitution steps',
-        'Clear diagram layout & question numbering',
-        'Step-by-step calculation accuracy in Part B',
-        'Good attempt rate across all sections'
-      ];
-      const sampleFocus = ['Graph axis labels', 'Negative sign rules', 'Missing units in final answer', 'Step marks clarity', 'Time management'];
-
-      const apiKey = getRotatedApiKey();
-      if (!apiKey && marksRaw === '') {
+      if (marksRaw === '') {
         btn.disabled = false;
         btn.textContent = 'Generate (This Student)';
-        showToast('Add an OpenAI API key in Settings or enter marks manually.', 'error');
+        showToast('Enter the marks after reviewing the answer sheet.', 'error');
         return;
       }
-      if (apiKey) {
-        try {
-          const qp = await getPhotoIDB('shared_qp');
-          const answerKeyPhoto = await getPhotoIDB('shared_answer_key');
-          const as = await getPhotoIDB(`student_as_${s.id}`);
-          const prompt = `You are a tuition teacher grading ${s.name}'s answer sheet out of ${maxM}. Use the attached question paper as the question source. Use the uploaded answer-key photo and/or teacher-reviewed typed answer key when provided. If no answer key is provided, solve the attached question paper first and use your answers as the key. Do not invent unreadable questions or student answers; flag them as unclear. Reply ONLY as JSON with keys: marks (number), correct (short list of answers the student got right), focus (short list of mistakes or missed areas), feedback (encouraging 1-2 line remark in English).${appState.answerKeyText?.trim() ? `\\nTeacher-reviewed answer key:\\n${appState.answerKeyText}` : ''}`;
-          const text = await requestOpenAI(apiKey, prompt, [qp, answerKeyPhoto, as]);
-          const jsonMatch = text.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            const parsed = JSON.parse(jsonMatch[0]);
-            s.marks = marksRaw !== '' ? Math.min(maxM, Math.max(0, Number(marksRaw))) : Number(parsed.marks ?? Math.round(maxM * 0.8));
-            s.correct = parsed.correct || sampleCorrect[(s.id - 1) % sampleCorrect.length];
-            s.focus = focusInput || parsed.focus || sampleFocus[(s.id - 1) % sampleFocus.length];
-            s.feedback = feedbackInput || parsed.feedback || `Good effort, ${s.name}!`;
-          } else {
-            throw new Error('Fallback to local grading');
-          }
-        } catch (err) {
-          btn.disabled = false;
-          btn.textContent = 'Generate (This Student)';
-          showToast(`OpenAI grading failed: ${err.message}`, 'error');
-          return;
-        }
-      } else {
-        s.marks = marksRaw !== '' ? Math.min(maxM, Math.max(0, Number(marksRaw))) : Math.round(maxM * (0.72 + Math.random() * 0.25));
-        s.correct = sampleCorrect[(s.id - 1) % sampleCorrect.length];
-        s.focus = focusInput || sampleFocus[(s.id - 1) % sampleFocus.length];
-        s.feedback = feedbackInput || `Good effort, ${s.name}! You scored ${s.marks}/${maxM}. Keep practising: "${s.focus}".`;
-      }
+      s.marks = Math.min(maxM, Math.max(0, Number(marksRaw)));
+      s.correct = 'Manually reviewed';
+      s.focus = focusInput || 'No focus area entered';
+      s.feedback = feedbackInput || `You scored ${s.marks}/${maxM}. Keep practising.`;
 
       if (!s.graded) {
         appState.totalGradedLifetime += 1;
@@ -1468,7 +1411,7 @@
         const btn = document.getElementById('generate-answer-key-btn');
         const apiKey = getRotatedApiKey();
         if (!apiKey) {
-          status.textContent = 'Add a OpenAI API key in Settings before generating an answer key.';
+          status.textContent = 'Add your OpenAI API key in Settings to draft an answer key.';
           return;
         }
         btn.disabled = true;
@@ -1546,7 +1489,7 @@
         }
       });
 
-      // Settings (Only Preset Tuition Name & 4 API Keys)
+      // Settings (Tuition name and answer-key API key)
       const settingsPanel = document.getElementById('settings-panel');
       document.getElementById('toggle-settings-btn').addEventListener('click', () => {
         settingsPanel.classList.toggle('hidden');
@@ -1554,9 +1497,8 @@
 
       document.getElementById('settings-tuition-title').value = appState.title;
       document.getElementById('api-key-1').value = appState.apiKey1 || '';
-      document.getElementById('api-key-2').value = appState.apiKey2 || '';
-      document.getElementById('api-key-3').value = appState.apiKey3 || '';
-      document.getElementById('api-key-4').value = appState.apiKey4 || '';\n      document.getElementById('api-model').value = appState.apiModel || 'gpt-6.2-sol';
+
+
 
       const inlineCS = document.getElementById('inline-class-subject');
       const inlineTM = document.getElementById('inline-total-marks');
@@ -1605,12 +1547,12 @@
       document.getElementById('save-settings-btn').addEventListener('click', () => {
         appState.title = document.getElementById('settings-tuition-title').value.trim() || 'My Tuition Centre';
         appState.apiKey1 = document.getElementById('api-key-1').value.trim();
-        appState.apiKey2 = document.getElementById('api-key-2').value.trim();
-        appState.apiKey3 = document.getElementById('api-key-3').value.trim();
-        appState.apiKey4 = document.getElementById('api-key-4').value.trim();\n        appState.apiModel = document.getElementById('api-model').value.trim() || 'gpt-6.2-sol';
+
+
+
         saveState();
         selectStudentSlot(appState.activeSlotId);
-        showToast('Tuition Name & 4 API Keys saved!', 'success');
+        showToast('Tuition name and answer-key API key saved!', 'success');
       });
 
       // Live Tuition Title update
@@ -1622,7 +1564,7 @@
 
       // JSON Export / Import
       document.getElementById('export-json-btn').addEventListener('click', () => {
-        const backupState = { ...appState, apiKey1: '', apiKey2: '', apiKey3: '', apiKey4: '' };\n        const blob = new Blob([JSON.stringify(backupState, null, 2)], { type: 'application/json' });
+        const backupState = { ...appState, apiKey1: '' };\n        const blob = new Blob([JSON.stringify(backupState, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
