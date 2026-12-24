@@ -134,7 +134,7 @@
             </label>
           </div>
           <p class="text-[11px] text-slate-400">
-            OpenAI API keys are saved in this browser. API usage may incur separate charges. Class, Subject &amp; Total Marks are on the Question Paper screen.
+            OpenAI API keys are saved in this browser. Backups exclude API keys. API usage may incur separate charges. Class, Subject &amp; Total Marks are on the Question Paper screen.
           </p>
         </div>
       </div>
@@ -1329,6 +1329,12 @@
       const sampleFocus = ['Graph axis labels', 'Negative sign rules', 'Missing units in final answer', 'Step marks clarity', 'Time management'];
 
       const apiKey = getRotatedApiKey();
+      if (!apiKey && marksRaw === '') {
+        btn.disabled = false;
+        btn.textContent = 'Generate (This Student)';
+        showToast('Add an OpenAI API key in Settings or enter marks manually.', 'error');
+        return;
+      }
       if (apiKey) {
         try {
           const qp = await getPhotoIDB('shared_qp');
@@ -1347,10 +1353,10 @@
             throw new Error('Fallback to local grading');
           }
         } catch (err) {
-          s.marks = marksRaw !== '' ? Math.min(maxM, Math.max(0, Number(marksRaw))) : Math.round(maxM * (0.72 + Math.random() * 0.25));
-          s.correct = sampleCorrect[(s.id - 1) % sampleCorrect.length];
-          s.focus = focusInput || sampleFocus[(s.id - 1) % sampleFocus.length];
-          s.feedback = feedbackInput || `Good effort, ${s.name}! You scored ${s.marks}/${maxM}. Keep practising: "${s.focus}".`;
+          btn.disabled = false;
+          btn.textContent = 'Generate (This Student)';
+          showToast(`OpenAI grading failed: ${err.message}`, 'error');
+          return;
         }
       } else {
         s.marks = marksRaw !== '' ? Math.min(maxM, Math.max(0, Number(marksRaw))) : Math.round(maxM * (0.72 + Math.random() * 0.25));
@@ -1616,7 +1622,7 @@
 
       // JSON Export / Import
       document.getElementById('export-json-btn').addEventListener('click', () => {
-        const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+        const backupState = { ...appState, apiKey1: '', apiKey2: '', apiKey3: '', apiKey4: '' };\n        const blob = new Blob([JSON.stringify(backupState, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
